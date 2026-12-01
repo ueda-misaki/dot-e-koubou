@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#171522">
+    <meta name="description" content="ドット絵を描いて、アニメーションやPNGに書き出そう。">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23ffd078'/%3E%3Cpath d='M5 5h6v6H5zm8 0h6v6h-6zM5 13h6v6H5zm8 0h6v6h-6z' fill='%232d2032'/%3E%3C/svg%3E">
+    <title>ドット絵工房 · Dot-e Koubou</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="boot-error" role="alert" hidden>
+      <strong>工房を起動できませんでした · Studio could not start</strong>
+      <p id="boot-detail"></p>
+      <button onclick="location.reload()">再読み込み · Reload</button>
+    </div>
+    <style>
+      #boot-error { position:fixed; inset:0; z-index:99; padding:2rem; background:#211c30; color:#fff; font:1rem system-ui; overflow:auto }
+      #boot-detail { white-space:pre-wrap; overflow-wrap:anywhere }
+    </style>
+    <noscript>JavaScript を有効にしてください。 Enable JavaScript to use the studio.</noscript>
+    <script>
+      window.showBootError = function (error) {
+        document.getElementById('boot-detail').textContent = String(error)
+        document.getElementById('boot-error').hidden = false
+      }
+      window.addEventListener('error', function (event) {
+        if (!window.studioReady) window.showBootError(event.message || 'Application files could not be loaded.')
+      }, true)
+      window.addEventListener('unhandledrejection', function (event) {
+        if (!window.studioReady) window.showBootError(event.reason)
+      })
+      setTimeout(function () {
+        if (!window.studioReady && document.getElementById('boot-error').hidden) {
+          window.showBootError('Application startup timed out.')
+        }
+      }, 10000)
+    </script>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
