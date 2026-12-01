@@ -33,9 +33,10 @@ function start() {
 
   let project: Project = { version: 1, size: 32, frames: [artworkPixels(gallery[0], 32)], active: 0, fps: 6, recent: [] }
   let storageMessage = ''
+  let savedProject: string | null = null
   try {
-    const raw = localStorage.getItem(storageKey)
-    if (raw !== null) project = readProject(raw)
+    savedProject = localStorage.getItem(storageKey)
+    if (savedProject !== null) project = readProject(savedProject)
   } catch {
     storageMessage = '保存データを開けませんでした · Autosave unavailable'
   }
@@ -56,7 +57,7 @@ function start() {
   type Gesture = {
     id: number
     start: Point
-    last: Point
+    last?: Point
     pixels: Pixels
     tool: 'pen' | 'eraser' | 'line' | 'rectangle'
     ink: string
@@ -83,17 +84,23 @@ function start() {
   }
 
   function save() {
-    let message = '自動保存済み'
+    let error = ''
     try {
-      localStorage.setItem(storageKey, JSON.stringify(project))
-      storageMessage = ''
+      if (localStorage.getItem(storageKey) !== savedProject) {
+        error = '別のタブで保存データが変更されました · Autosave paused because saved data changed in another tab'
+      } else {
+        const serialized = JSON.stringify(project)
+        localStorage.setItem(storageKey, serialized)
+        savedProject = serialized
+      }
     } catch {
-      message = '自動保存できません'
+      error = '自動保存できません · Autosave unavailable'
     }
     const status = el('save-state')
-    status.textContent = message
-    status.title = message === '自動保存済み' ? 'Autosaved on this device' : 'Autosave unavailable'
-    status.classList.toggle('warning', message !== '自動保存済み')
+    status.textContent = error ? '自動保存できません' : '自動保存済み'
+    status.title = error || 'Autosaved on this device'
+    status.classList.toggle('warning', Boolean(error))
+    if (error) notice(error)
   }
 
   function edit(change: () => void, includeSettings = false) {
@@ -174,8 +181,8 @@ function start() {
   }
 
   function play() {
+    if (timer === undefined) playingFrame = project.active
     stop()
-    playingFrame = project.active
     timer = window.setInterval(() => {
       playingFrame = (playingFrame + 1) % project.frames.length
       showPreview()
@@ -237,11 +244,16 @@ function start() {
     })
   }
 
-  function pixelAt(event: PointerEvent): Point {
+  function pixelAt(event: PointerEvent): Point | undefined {
     const bounds = canvas.getBoundingClientRect()
-    const coordinate = (offset: number, length: number) =>
-      Math.max(0, Math.min(project.size - 1, Math.floor(offset * project.size / length)))
-    return { x: coordinate(event.clientX - bounds.left, bounds.width), y: coordinate(event.clientY - bounds.top, bounds.height) }
+    const visible = viewport.getBoundingClientRect()
+    const { clientX, clientY } = event
+    if (clientX < Math.max(bounds.left, visible.left) || clientX >= Math.min(bounds.right, visible.right)
+      || clientY < Math.max(bounds.top, visible.top) || clientY >= Math.min(bounds.bottom, visible.bottom)) return
+    return {
+      x: Math.floor((clientX - bounds.left) * project.size / bounds.width),
+      y: Math.floor((clientY - bounds.top) * project.size / bounds.height),
+    }
   }
 
   function updateGesture(event: PointerEvent) {
@@ -252,13 +264,17 @@ function start() {
       return
     }
     const point = pixelAt(event)
+    if (!point) {
+      gesture.last = undefined
+      return
+    }
     const { start, last, tool: currentTool } = gesture
     if (currentTool === 'line' || currentTool === 'rectangle') {
       gesture.pixels = activePixels().slice()
       const shape = currentTool === 'line' ? line : rectangle
       paint(gesture.pixels, shape(start, point), project.size, gesture.mirror, gesture.ink)
     } else {
-      paint(gesture.pixels, line(last, point), project.size, gesture.mirror, currentTool === 'eraser' ? null : gesture.ink)
+      paint(gesture.pixels, line(last ?? point, point), project.size, gesture.mirror, currentTool === 'eraser' ? null : gesture.ink)
     }
     gesture.last = point
     drawPixels(canvas, [gesture.pixels], project.size)
@@ -266,37 +282,49 @@ function start() {
 
   viewport.addEventListener('pointerdown', event => {
     if (gesture || event.button !== 0 || !event.isPrimary || (tool !== 'pan' && event.target !== canvas)) return
-    event.preventDefault()
-    const point = pixelAt(event)
-    if (tool === 'picker') {
-      const sample = activePixels()[point.y * project.size + point.x]
-      if (sample) {
-        selectColor(sample)
-        remember(sample)
-        save()
-        render()
+    if (event.pointerType === 'touch' && event.target !== canvas) return
+    if (tool === 'pan') {
+      event.preventDefault()
+      gesture = { id: event.pointerId, tool, start: { x: event.clientX, y: event.clientY }, offset: { ...pan } }
+    } else {
+      const point = pixelAt(event)
+      if (!point) return
+      event.preventDefault()
+      if (tool === 'picker') {
+        const sample = activePixels()[point.y * project.size + point.x]
+        if (sample) {
+          selectColor(sample)
+          remember(sample)
+          save()
+          render()
+        }
+        return
       }
-      return
+      if (tool === 'fill') {
+        const pixels = activePixels().slice()
+        flood(pixels, point, project.size, mirror, ink)
+        finishPixels(pixels, ink)
+        return
+      }
+      gesture = { id: event.pointerId, tool, start: point, last: point, pixels: activePixels().slice(), ink, mirror }
     }
-    if (tool === 'fill') {
-      const pixels = activePixels().slice()
-      flood(pixels, point, project.size, mirror, ink)
-      finishPixels(pixels, ink)
-      return
-    }
-    gesture = tool === 'pan'
-      ? { id: event.pointerId, tool, start: { x: event.clientX, y: event.clientY }, offset: { ...pan } }
-      : { id: event.pointerId, tool, start: point, last: point, pixels: activePixels().slice(), ink, mirror }
     viewport.setPointerCapture(event.pointerId)
     updateGesture(event)
   })
-  viewport.addEventListener('pointermove', updateGesture)
-  viewport.addEventListener('pointerup', event => {
+  function endGesture(event: PointerEvent) {
     if (gesture?.id !== event.pointerId) return
-    updateGesture(event)
     const finished = gesture
     gesture = undefined
+    if (viewport.hasPointerCapture(event.pointerId)) viewport.releasePointerCapture(event.pointerId)
     if (finished.tool !== 'pan') finishPixels(finished.pixels, finished.tool === 'eraser' ? undefined : finished.ink)
+  }
+  viewport.addEventListener('pointermove', event => {
+    if ((event.buttons & 1) === 0) endGesture(event)
+    else updateGesture(event)
+  })
+  viewport.addEventListener('pointerup', event => {
+    if (event.button === 0) updateGesture(event)
+    endGesture(event)
   })
   const cancelGesture = (event: PointerEvent) => {
     if (gesture?.id !== event.pointerId) return
@@ -339,7 +367,7 @@ function start() {
   onClick('undo', () => restore(undo, redo))
   onClick('redo', () => restore(redo, undo))
   document.addEventListener('keydown', event => {
-    if (!(event.ctrlKey || event.metaKey) || /INPUT|SELECT|TEXTAREA/.test((event.target as HTMLElement)?.tagName ?? '')) return
+    if (!(event.ctrlKey || event.metaKey)) return
     const key = event.key.toLowerCase()
     if (key !== 'z' && key !== 'y') return
     event.preventDefault()
@@ -452,11 +480,14 @@ function start() {
     if (!file) return
     try {
       const imported = readProject(await file.text())
-      if (gesture) return
+      if (gesture) {
+        notice('操作を終えてから再度読み込んでください · Finish the current gesture and reopen the project file')
+        return
+      }
       stop()
       resetView()
-      edit(() => { project = imported }, true)
       notice('プロジェクトを読み込みました · Project opened')
+      edit(() => { project = imported }, true)
     } catch {
       notice('JSON を読み込めませんでした · Invalid project file')
     }
@@ -476,6 +507,7 @@ function start() {
 try {
   start()
   window.studioReady = true
+  document.getElementById('boot-error')?.setAttribute('hidden', '')
 } catch (error) {
   window.showBootError(error)
 }

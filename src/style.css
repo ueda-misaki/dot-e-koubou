@@ -87,7 +87,7 @@ output { color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular
 .mirror svg { display: none; color: var(--lavender) }
 .viewport {
   height: clamp(260px, 87vw, 460px); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  place-items: center; overflow: hidden; touch-action: none; user-select: none;
+  place-items: center; overflow: hidden; user-select: none;
   background: radial-gradient(circle, #4a415b 1px, transparent 1px) 0 0 / 16px 16px, #1a1727;
 }
 .viewport[data-tool=pan] { cursor: grab }
