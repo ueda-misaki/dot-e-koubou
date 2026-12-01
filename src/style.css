@@ -120,6 +120,8 @@ output { color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular
 .palette-panel { padding-top: 12px; border-top: 1px solid var(--line) }
 .palette, .recent { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px }
 .palette { margin: 10px 0 12px }
+#random-palette { margin-top: 8px }
+.custom-palette[hidden] { display: none }
 .recent { min-height: 29px }
 .swatch, .swatch:not(:disabled):hover, .swatch[aria-pressed=true] {
   border: 1px solid #fff2; padding: 0; min-height: 30px; border-radius: 5px; background: var(--ink);
@@ -147,6 +149,7 @@ output { color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular
 .templates button canvas { width: 34px; height: 34px; background: var(--art-backdrop); border-radius: 4px; flex-shrink: 0 }
 .templates small { display: block }
 .gallery { margin-top: 12px }
+.workshop-hero { display: block; width: min(100%, 720px); height: auto; margin: 10px auto; border-radius: 8px }
 .gallery-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 10px }
 .gallery figure { overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #211b30 }
 .gallery figure > div { display: grid; place-items: center; background: var(--art-backdrop); min-height: 91px }

@@ -50,6 +50,7 @@ export const markup = `
             <select id="export-scale" aria-label="倍率 · Scale"><option value="4">×4</option><option value="8" selected>×8</option><option value="16">×16</option></select>
             <button id="export-png">このフレーム <small>PNG</small></button>
             <button id="export-sheet">全フレーム <small>Sprite sheet PNG</small></button>
+            <button id="export-gif">GIFで保存 <small>Animated GIF</small></button>
           </div>
         </details>
         <input id="project-file" type="file" accept=".json,application/json" hidden>
@@ -102,6 +103,8 @@ export const markup = `
           ${title('色見本', 'Palette')}
           <div id="palette" class="palette"></div>
           <label class="custom"><input id="color" type="color" value="#ff788e" aria-label="カスタムカラー · Custom color"><span>カスタムカラー <small>Custom</small></span></label>
+          <button id="random-palette" type="button">ランダムパレット</button>
+          <div id="custom-palette" class="palette custom-palette" role="group" aria-label="カスタムパレット · Custom palette" hidden></div>
           <h3>最近の色 <small>Recent</small></h3>
           <div class="recent" id="recent"></div>
         </section>
@@ -131,6 +134,7 @@ export const markup = `
     </div>
     <section class="gallery panel">
       ${title('ギャラリー', 'Gallery')}
+      <img class="workshop-hero" src="${import.meta.env.BASE_URL}workshop-hero.webp" width="1200" height="630" loading="lazy" alt="色とりどりの道具と、描きかけのおばけのドット絵が並ぶ工房">
       <div id="gallery" class="gallery-strip"></div>
     </section>
     <p id="notice" class="notice" role="status" hidden></p>

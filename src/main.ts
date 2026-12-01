@@ -1,5 +1,7 @@
 import './style.css'
 import { artworkPixels, gallery, palette, templates } from './art'
+import { randomPalette } from './colors'
+import { encodeGif } from './gif'
 import {
   blank, drawPixels, flood, line, paint, readProject, rectangle,
   type Mirror, type Pixels, type Point, type Project, type Size,
@@ -337,6 +339,11 @@ function start() {
 
   buttons('.tools button').forEach(node => { node.onclick = () => selectTool(node.dataset.tool as Tool) })
   el('palette').replaceChildren(...palette.map(swatch))
+  onClick('random-palette', () => {
+    const customPalette = el('custom-palette')
+    customPalette.replaceChildren(...randomPalette().map(swatch))
+    customPalette.hidden = false
+  })
   colorInput.oninput = () => selectColor(colorInput.value)
   el<HTMLSelectElement>('mirror').onchange = event => { mirror = (event.currentTarget as HTMLSelectElement).value as Mirror }
   onClick('grid', () => { grid = !grid; updateView() })
@@ -456,9 +463,11 @@ function start() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
+  const exportScale = () => Number(el<HTMLSelectElement>('export-scale').value)
+
   function exportPng(sheet: boolean) {
     const target = document.createElement('canvas')
-    const scale = Number(el<HTMLSelectElement>('export-scale').value)
+    const scale = exportScale()
     drawPixels(target, sheet ? project.frames : [activePixels()], project.size, scale)
     const suffix = sheet ? 'spritesheet' : `frame-${project.active + 1}`
     target.toBlob(blob => {
@@ -469,6 +478,15 @@ function start() {
   }
   onClick('export-png', () => exportPng(false))
   onClick('export-sheet', () => exportPng(true))
+  onClick('export-gif', () => {
+    try {
+      const gif = encodeGif(project, exportScale())
+      download(new Blob([gif], { type: 'image/gif' }), 'dot-e-koubou.gif')
+    } catch {
+      notice('GIF を作成できませんでした · GIF export failed')
+    }
+    closeMenus()
+  })
   onClick('save-project', () => {
     download(new Blob([JSON.stringify(project)], { type: 'application/json' }), 'dot-e-koubou.json')
     closeMenus()

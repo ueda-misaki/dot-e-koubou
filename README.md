@@ -10,7 +10,7 @@ npm run dev
 npm run build
 ```
 
-Vite writes the static build to `docs/` with relative asset paths. Serve that directory over HTTP, use `npm run preview`, or select `/docs` as the source folder when configuring GitHub Pages. Once served, the editor uses no external services or runtime network calls.
+Vite writes the static build to `docs/` with relative asset paths. Serve that directory over HTTP, use `npm run preview`, or select `/docs` as the source folder when configuring GitHub Pages. Once the assets load, the editor uses no external services or runtime network calls.
 
 ## 使い方 · Quick start
 
@@ -22,4 +22,11 @@ Vite writes the static build to `docs/` with relative asset paths. Serve that di
 
 ## 書き出し · Export
 
-Open 書き出し and choose ×4, ×8, or ×16. このフレーム downloads the selected frame as a PNG. 全フレーム downloads a horizontal sprite sheet in frame order. Both preserve transparent pixels and use whole-pixel scaling. Each tile is the canvas size multiplied by the chosen scale. Sprite sheets store the images, and the project JSON stores the playback speed.
+Open 書き出し and choose ×4, ×8, or ×16. このフレーム downloads the selected frame as a PNG. 全フレーム downloads a horizontal sprite sheet in frame order. GIFで保存 downloads all frames in a looping GIF at the current FPS. All exports preserve transparency and scale whole pixels. GIF export preserves up to 255 opaque colors per frame exactly and approximates colors when a frame exceeds that limit.
+
+## v1.1
+
+- Added animated GIF export with a self-contained GIF89a encoder.
+- Added Frog, Mushroom House, and Game Controller for a total of eight starter templates.
+- ランダムパレット fills eight custom swatches with an HSL-based color scheme for the current session. The 32 curated swatches remain available.
+- Added the workshop hero and relative Open Graph image. The original is in `asset-originals/`, and the web copy is in `public/`.

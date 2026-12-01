@@ -36,6 +36,23 @@ export const templates: Artwork[] = [
   { name: 'ロケット', english: 'Rocket', backdrop: '#303753', rows: [
     '.....o.....', '....oro....', '...orrro...', '...owwwo...', '..owsswwo..', '..owttwwo..', '..owwwwwo..', '.orowwworo.', 'or.ooooo.ro', 'oo..oyo..oo', '...ofyyfo...', '....oyo....', '.....o.....',
   ] },
+  { name: 'かえる', english: 'Frog', backdrop: '#344644', rows: [
+    '..ooo..ooo..', '.ogwgoogwgo.', '.ogoggggogo.',
+    '.oggggggggo.', 'ogpggggggpgo', 'oggyooooyggo', 'ohgyyyyyygho',
+    '.ohggggggho.', 'oohhoooohhoo', '.ooo....ooo.',
+  ] },
+  { name: 'きのこの家', english: 'Mushroom House', backdrop: '#3c304f', rows: [
+    '.....oooo.....', '...ooffrroo...', '..ofwwffrroo..', '.offwwrrwwrro.',
+    '.offrrrrwwrro.', 'ofrrrwrrrrrrro', 'orrrwwrrrffrro', '.oooooooooooo.',
+    '...owwwoowo...', '...owsooowo...', '...owwobowo...',
+    '...owwobowo...', '..gownonowog..', '.ggoooooooogg.',
+    '..hhh....hhh..',
+  ] },
+  { name: 'ゲームパッド', english: 'Game Controller', backdrop: '#343450', rows: [
+    '..oooooooooo..', '.ovvvvvvvvvvo.', 'ovvovvvvvvpvvo', 'ovooovvvsvvyvo',
+    'ovvovoddovfvvo', 'odvvddddvvvvdo', 'odddoooooodddo',
+    '.oddo....oddo.', '..oo......oo..',
+  ] },
 ]
 
 export const gallery: Artwork[] = [
