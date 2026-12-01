@@ -11,13 +11,40 @@ const inks: Record<string, string> = {
   o: '#33263f', p: '#ff9eac', r: '#d95179', l: '#ffd3d7', y: '#ffd078',
   w: '#fff5df', n: '#dfa15d', b: '#9f6147', s: '#6bd4c3', t: '#3b8e93',
   v: '#b38cf4', d: '#7155a4', f: '#f17d61', g: '#82bf76', h: '#478564',
+  O: '#3a2f2a', P: '#d98a9e', R: '#b03060', G: '#d9a441', B: '#8a6a36',
+  W: '#fffaf0', C: '#f7f0e1', S: '#9caf88', L: '#a79bc4',
 }
+
+export const misakiPalette = [
+  inks.C, inks.W, inks.P, inks.R, inks.S, inks.L, inks.G, inks.O,
+  // Paper-tinted pink, cream-tinted sage and lavender, and gold shaded with ink.
+  '#ecc2c7', '#cad0b5', '#cfc6d3', inks.B,
+]
 
 export interface Artwork {
   name: string
   english: string
   rows: string[]
   backdrop: string
+}
+
+const starSenbei: Artwork = {
+  name: '星煎餅', english: 'Star Senbei', backdrop: '#f7f0e1', rows: [
+    '.......O.......',
+    '......OGO......',
+    '......OWO......',
+    '.....OWGGO.....',
+    '..OOOGCGGO.....',
+    '.OGWGGGGGGO....',
+    'OBCGGGGGGGBOOO.',
+    '.OGGOGGGOGGBBO.',
+    '..OPGGOGGPGBO..',
+    '...OGGGCGGBO...',
+    '...OGGBOGGBO...',
+    '..OGBBO.OBGBO..',
+    '..OBBO...OBBO..',
+    '..OOO.....OOO..',
+  ],
 }
 
 export const templates: Artwork[] = [
@@ -52,6 +79,24 @@ export const templates: Artwork[] = [
     '..oooooooooo..', '.ovvvvvvvvvvo.', 'ovvovvvvvvpvvo', 'ovooovvvsvvyvo',
     'ovvovoddovfvvo', 'odvvddddvvvvdo', 'odddoooooodddo',
     '.oddo....oddo.', '..oo......oo..',
+  ] },
+  starSenbei,
+  { name: '花柄キャミ', english: 'Floral Cami', backdrop: '#3a2f2a', rows: [
+    '...OO.....OO...',
+    '...OP.....PO...',
+    '...OP.....PO...',
+    '...OPO...OPO...',
+    '...OCCOOOCCO...',
+    '...OCRCCCRCO...',
+    '...ORGRCRGRO...',
+    '...OSRCCCRSO...',
+    '..OCCCOOCCCCO..',
+    '..OCLOCCCRCCO..',
+    '..OLOLCORGRCO..',
+    '.OCLOCOSCRSCCO.',
+    '.OCCCOCCCCCLCO.',
+    '.OCCOCCSCCLSLO.',
+    '.OOOOOOOOOOOOO.',
   ] },
 ]
 

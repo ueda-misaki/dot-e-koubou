@@ -1,5 +1,5 @@
 import './style.css'
-import { artworkPixels, gallery, palette, templates } from './art'
+import { artworkPixels, gallery, misakiPalette, palette, templates } from './art'
 import { randomPalette } from './colors'
 import { encodeGif } from './gif'
 import {
@@ -13,6 +13,13 @@ declare global {
     showBootError(error: unknown): void
     studioReady: boolean
   }
+}
+
+const reactions = {
+  png: ['PNG、焼けたよ〜！', 'つやつやのドット、PNGでお持ち帰り〜。'],
+  gif: ['GIFできた！ 星煎餅も踊ってる〜。', '動いた動いた！ 私の初作品より身軽だね〜。'],
+  save: ['保存したよ〜。私みたいに置き場所忘れないでね。', 'よし、ここまで袋にとじとこ。湿気る前にね！'],
+  template: ['ひな形、ぽんっ。ここから先は先輩の味つけね！', 'ひな形を広げたよ〜。私も横で一枚焼こっかな。'],
 }
 
 function start() {
@@ -52,6 +59,7 @@ function start() {
   let timer: number | undefined
   let playingFrame = 0
   let noticeTimer: number | undefined
+  const nextReaction = { png: 0, gif: 0, save: 0, template: 0 }
 
   type Snapshot = Pick<Project, 'size' | 'frames' | 'active'> & Partial<Pick<Project, 'fps' | 'recent'>>
   const undo: Snapshot[] = []
@@ -83,6 +91,12 @@ function start() {
     status.hidden = false
     window.clearTimeout(noticeTimer)
     noticeTimer = window.setTimeout(() => { status.hidden = true }, 3800)
+  }
+
+  function react(event: keyof typeof reactions) {
+    const lines = reactions[event]
+    notice(lines[nextReaction[event]])
+    nextReaction[event] = (nextReaction[event] + 1) % lines.length
   }
 
   function save() {
@@ -338,7 +352,13 @@ function start() {
   viewport.addEventListener('lostpointercapture', cancelGesture)
 
   buttons('.tools button').forEach(node => { node.onclick = () => selectTool(node.dataset.tool as Tool) })
-  el('palette').replaceChildren(...palette.map(swatch))
+  const paletteChoice = el<HTMLSelectElement>('palette-choice')
+  function renderPalette() {
+    const colors = paletteChoice.value === 'misaki' ? misakiPalette : palette
+    el('palette').replaceChildren(...colors.map(swatch))
+  }
+  paletteChoice.onchange = renderPalette
+  renderPalette()
   onClick('random-palette', () => {
     const customPalette = el('custom-palette')
     customPalette.replaceChildren(...randomPalette().map(swatch))
@@ -432,7 +452,9 @@ function start() {
     node.style.setProperty('--art-backdrop', art.backdrop)
     drawPixels(node.querySelector('canvas')!, [artworkPixels(art, 16)], 16)
     node.onclick = () => {
-      if (!gesture) finishPixels(artworkPixels(art, project.size))
+      if (gesture) return
+      finishPixels(artworkPixels(art, project.size))
+      react('template')
     }
     el('templates').append(node)
   }
@@ -471,8 +493,9 @@ function start() {
     drawPixels(target, sheet ? project.frames : [activePixels()], project.size, scale)
     const suffix = sheet ? 'spritesheet' : `frame-${project.active + 1}`
     target.toBlob(blob => {
-      if (!blob) { notice('PNG を作成できませんでした · PNG export failed'); return }
+      if (!blob) { notice('PNG、焼き損ねちゃった。もう一枚いこっか。'); return }
       download(blob, `dot-e-koubou-${suffix}.png`)
+      react('png')
     }, 'image/png')
     closeMenus()
   }
@@ -482,13 +505,15 @@ function start() {
     try {
       const gif = encodeGif(project, exportScale())
       download(new Blob([gif], { type: 'image/gif' }), 'dot-e-koubou.gif')
+      react('gif')
     } catch {
-      notice('GIF を作成できませんでした · GIF export failed')
+      notice('GIF、途中でこけちゃった。もう一回いこ〜。')
     }
     closeMenus()
   })
   onClick('save-project', () => {
     download(new Blob([JSON.stringify(project)], { type: 'application/json' }), 'dot-e-koubou.json')
+    react('save')
     closeMenus()
   })
   onClick('load-project', () => { closeMenus(); fileInput.click() })

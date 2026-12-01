@@ -1,5 +1,4 @@
 const paths: Record<string, string> = {
-  logo: '<path fill="currentColor" stroke="none" d="M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z"/>',
   pen: '<path d="m14 5 5 5M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z"/>',
   eraser: '<path d="m7 10 7 7m-4 3h10M4 13l9-9a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3l-9 9H8l-4-4a2 2 0 0 1 0-3Z"/>',
   fill: '<path d="m3 12 8-8 8 8-7 7a2 2 0 0 1-2 0l-7-7Zm0 0h16M8 3l6 6m6 7c-3 3-2 5 0 5s3-2 0-5Z"/>',
@@ -38,7 +37,7 @@ const action = (id: string, symbol: string, ja: string, en: string, showLabel = 
 export const markup = `
   <header class="masthead">
     <div class="mast-inner">
-      <div class="brand"><span class="brand-mark">${icon('logo')}</span><div><h1>ドット絵工房</h1><p>Dot-e Koubou</p></div></div>
+      <div class="brand"><img class="brand-mark" src="${import.meta.env.BASE_URL}star-senbei.webp" alt="星煎餅"><div><h1>ドット絵工房</h1><p>Dot-e Koubou</p></div></div>
       <div class="header-actions">
         <span class="save-state" id="save-state" role="status"></span>
         <details class="files"><summary>${icon('file')}<span>プロジェクト</span></summary>
@@ -101,6 +100,10 @@ export const markup = `
         </section>
         <section class="palette-panel">
           ${title('色見本', 'Palette')}
+          <select id="palette-choice" aria-label="パレットを選ぶ">
+            <option value="classic">定番パレット</option>
+            <option value="misaki">Misaki palette</option>
+          </select>
           <div id="palette" class="palette"></div>
           <label class="custom"><input id="color" type="color" value="#ff788e" aria-label="カスタムカラー · Custom color"><span>カスタムカラー <small>Custom</small></span></label>
           <button id="random-palette" type="button">ランダムパレット</button>
