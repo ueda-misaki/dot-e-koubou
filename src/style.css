@@ -209,6 +209,12 @@ output { color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular
   border-radius: 6px; outline: 1px dashed var(--line);
 }
 #number-guide { position: absolute; inset: 0; pointer-events: none; image-rendering: auto }
+#keyboard-cursor {
+  display: none; position: absolute; pointer-events: none;
+  width: var(--cell); height: var(--cell);
+  outline: 1px solid #fff; box-shadow: inset 0 0 0 1px #000;
+}
+#canvas:focus ~ #keyboard-cursor { display: block }
 .number-palette { border-top: 1px dashed var(--line); padding: 10px 12px; font-size: .85rem }
 .number-colors { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px }
 .number-colors button { min-width: 48px }

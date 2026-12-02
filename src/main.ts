@@ -37,6 +37,7 @@ function start() {
   const preview = el<HTMLCanvasElement>('preview')
   const viewport = el('viewport')
   const board = el('board')
+  const cursor = el('keyboard-cursor')
   const sizeSelect = el<HTMLSelectElement>('size')
   const colorInput = el<HTMLInputElement>('color')
   const slider = el<HTMLInputElement>('zoom')
@@ -62,6 +63,7 @@ function start() {
   let grid = true
   let zoom = 100
   let pan = { x: 0, y: 0 }
+  let cursorCell: Point = { x: 0, y: 0 }
   let timer: number | undefined
   let playingFrame = 0
   let noticeTimer: number | undefined
@@ -182,6 +184,23 @@ function start() {
     pan = { x: 0, y: 0 }
   }
 
+  function moveCursor(point: Point) {
+    const clamp = (coordinate: number) => Math.max(0, Math.min(project.size - 1, coordinate))
+    cursorCell = { x: clamp(point.x), y: clamp(point.y) }
+    cursor.style.left = `${cursorCell.x / project.size * 100}%`
+    cursor.style.top = `${cursorCell.y / project.size * 100}%`
+  }
+
+  function revealCursor() {
+    const cell = cursor.getBoundingClientRect()
+    const visible = viewport.getBoundingClientRect()
+    const offset = (start: number, end: number, min: number, max: number) =>
+      Math.max(0, min - start) + Math.min(0, max - end)
+    pan.x += offset(cell.left, cell.right, visible.left + 2, visible.right - 2)
+    pan.y += offset(cell.top, cell.bottom, visible.top + 2, visible.bottom - 2)
+    updateView()
+  }
+
   function swatch(color: string) {
     const node = document.createElement('button')
     node.className = 'swatch'
@@ -271,6 +290,7 @@ function start() {
   }
 
   function render() {
+    moveCursor(cursorCell)
     drawPixels(canvas, [activePixels()], project.size)
     renderGuide()
     renderNumberPalette()
@@ -296,6 +316,7 @@ function start() {
     button('delete-frame').disabled = project.frames.length === 1
     renderPlayback()
     updateView()
+    if (document.activeElement === canvas && !gesture) revealCursor()
   }
 
   function selectTool(next: Tool) {
@@ -331,6 +352,55 @@ function start() {
     }
   }
 
+  function applyAt(point: Point) {
+    if (tool === 'picker') {
+      const sample = activePixels()[point.y * project.size + point.x]
+      if (sample) {
+        selectColor(sample)
+        remember(sample)
+        save()
+        render()
+      }
+      return
+    }
+    const pixels = activePixels().slice()
+    const current = activeGuide()
+    if (tool === 'fill' && current) {
+      // Use the guide boundaries for the bucket, while keeping the result in the frame.
+      const regions = current.target.slice()
+      flood(regions, point, project.size, mirror, '', current.numbers)
+      regions.forEach((region, i) => { if (region === '') pixels[i] = ink })
+    } else if (tool === 'fill') {
+      flood(pixels, point, project.size, mirror, ink)
+    } else {
+      paint(pixels, [point], project.size, mirror, tool === 'eraser' ? null : ink, current?.numbers)
+    }
+    finishPixels(pixels, tool === 'eraser' ? undefined : ink)
+  }
+
+  canvas.addEventListener('focus', revealCursor)
+  canvas.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    const { x, y } = cursorCell
+    switch (event.key) {
+      case 'ArrowLeft': moveCursor({ x: x - 1, y }); break
+      case 'ArrowRight': moveCursor({ x: x + 1, y }); break
+      case 'ArrowUp': moveCursor({ x, y: y - 1 }); break
+      case 'ArrowDown': moveCursor({ x, y: y + 1 }); break
+      case ' ':
+      case 'Enter':
+        event.preventDefault()
+        if (!gesture) {
+          revealCursor()
+          applyAt(cursorCell)
+        }
+        return
+      default: return
+    }
+    event.preventDefault()
+    if (!gesture) revealCursor()
+  })
+
   function updateGesture(event: PointerEvent) {
     if (gesture?.id !== event.pointerId) return
     if (gesture.tool === 'pan') {
@@ -353,6 +423,7 @@ function start() {
       paint(gesture.pixels, line(last ?? point, point), project.size, gesture.mirror, currentTool === 'eraser' ? null : gesture.ink, numbers)
     }
     gesture.last = point
+    moveCursor(point)
     drawPixels(canvas, [gesture.pixels], project.size)
     renderGuide(gesture.pixels)
   }
@@ -367,28 +438,9 @@ function start() {
       const point = pixelAt(event)
       if (!point) return
       event.preventDefault()
-      if (tool === 'picker') {
-        const sample = activePixels()[point.y * project.size + point.x]
-        if (sample) {
-          selectColor(sample)
-          remember(sample)
-          save()
-          render()
-        }
-        return
-      }
-      if (tool === 'fill') {
-        const pixels = activePixels().slice()
-        const current = activeGuide()
-        if (current) {
-          // Use the guide boundaries for the bucket, while keeping the result in the frame.
-          const regions = current.target.slice()
-          flood(regions, point, project.size, mirror, '', current.numbers)
-          regions.forEach((region, i) => { if (region === '') pixels[i] = ink })
-        } else {
-          flood(pixels, point, project.size, mirror, ink)
-        }
-        finishPixels(pixels, ink)
+      moveCursor(point)
+      if (tool === 'picker' || tool === 'fill') {
+        applyAt(point)
         return
       }
       gesture = { id: event.pointerId, tool, start: point, last: point, pixels: activePixels().slice(), ink, mirror }
@@ -569,6 +621,7 @@ function start() {
   })
   onClick('apply-face', () => {
     if (gesture) return
+    if (project.size !== 32 && !window.confirm('全フレームを 32 × 32 に変換します。細い線が消えることがあります。続けますか？')) return
     const pixels = facePixels(readFace())
     if (project.size === 32) {
       finishPixels(pixels, undefined, true)

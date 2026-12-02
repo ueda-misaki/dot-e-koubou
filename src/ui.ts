@@ -72,11 +72,13 @@ export const markup = `
         </div>
         <div id="viewport" class="viewport">
           <div id="board" class="board checker">
-            <canvas id="canvas" aria-label="ドット絵キャンバス · Pixel art canvas"></canvas>
+            <canvas id="canvas" tabindex="0" aria-label="ドット絵キャンバス · Pixel art canvas" aria-describedby="canvas-keyboard-help"></canvas>
             <div id="pixel-grid" aria-hidden="true"></div>
             <canvas id="number-guide" aria-hidden="true" hidden></canvas>
+            <div id="keyboard-cursor" aria-hidden="true"></div>
           </div>
         </div>
+        <p id="canvas-keyboard-help" hidden>矢印キーでマスを移動し、スペースキーか Enter キーで選んだ道具を使えます。</p>
         <div class="editor-foot">
           <div class="zoom">
             ${action('zoom-out', 'minus', '縮小', 'Zoom out')}
