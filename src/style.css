@@ -188,3 +188,20 @@ output { color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular
   .editor-head, .editor-foot, .left, .right > section, .gallery { padding: 14px }
   .gallery { margin-top: 16px }
 }
+
+.assist-panel details { margin-top: 8px }
+.assist-panel summary { padding: 9px 8px; font-size: .9rem }
+.assist-panel details[open] summary { border-color: var(--pink) }
+.assist-fields { display: grid; gap: 8px; padding: 9px 2px 4px; font-size: .85rem }
+.assist-fields select, .assist-fields input[type=file] { display: block; width: 100%; min-width: 0 }
+.face-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px }
+.assist-actions { display: flex; gap: 6px; flex-wrap: wrap }
+#face-preview {
+  width: 128px; height: 128px; margin-inline: auto; --check: 8px;
+  border-radius: 6px; outline: 1px dashed var(--line);
+}
+#number-guide { position: absolute; inset: 0; pointer-events: none; image-rendering: auto }
+.number-palette { border-top: 1px dashed var(--line); padding: 10px 12px; font-size: .85rem }
+.number-colors { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px }
+.number-colors button { min-width: 48px }
+.number-colors .chip { display: inline-block; width: 13px; height: 13px; border: 1px solid var(--line); border-radius: 3px; background: var(--ink) }

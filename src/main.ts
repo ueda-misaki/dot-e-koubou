@@ -1,6 +1,9 @@
 import './style.css'
 import { artworkPixels, gallery, misakiPalette, palette, templates } from './art'
 import { randomPalette } from './colors'
+import { facePixels, type Face } from './face'
+import { makeGuide, drawGuide, type NumberGuide } from './numbers'
+import { photoPixels } from './photo'
 import { encodeGif } from './gif'
 import {
   blank, drawPixels, flood, line, paint, readProject, rectangle,
@@ -19,6 +22,9 @@ const reactions = {
   png: ['PNG、焼けたよ〜！', 'つやつやのドット、PNGでお持ち帰り〜。'],
   gif: ['GIFできた！ 星煎餅も踊ってる〜。', '動いた動いた！ 私の初作品より身軽だね〜。'],
   save: ['保存したよ〜。私みたいに置き場所忘れないでね。', 'よし、ここまで袋にとじとこ。湿気る前にね！'],
+  photo: ['写真がドットになったよ〜。ここからは先輩の筆で！', '色をぎゅっと詰めたよ。星煎餅サイズだね〜。'],
+  face: ['いい顔！ 星煎餅の袋に載せたいな〜。', 'お顔できたよ〜。前髪の仕上げは先輩におまかせ！'],
+  numbers: ['ぜんぶぴったり！ 私から星煎餅ひとつ、どうぞ〜！', 'ぬりえ完成！ 最後のひと粒まできれいに焼けたね〜。'],
   template: ['ひな形、ぽんっ。ここから先は先輩の味つけね！', 'ひな形を広げたよ〜。私も横で一枚焼こっかな。'],
 }
 
@@ -59,9 +65,14 @@ function start() {
   let timer: number | undefined
   let playingFrame = 0
   let noticeTimer: number | undefined
-  const nextReaction = { png: 0, gif: 0, save: 0, template: 0 }
+  const nextReaction = { png: 0, gif: 0, save: 0, template: 0, photo: 0, face: 0, numbers: 0 }
+  let guide: NumberGuide | undefined
+  let renderedGuide: NumberGuide | undefined
+  const guideCanvas = el<HTMLCanvasElement>('number-guide')
+  const guideToggle = el<HTMLInputElement>('show-guide')
+  const activeGuide = () => guide?.frame === project.active ? guide : undefined
 
-  type Snapshot = Pick<Project, 'size' | 'frames' | 'active'> & Partial<Pick<Project, 'fps' | 'recent'>>
+  type Snapshot = Pick<Project, 'size' | 'frames' | 'active'> & Partial<Pick<Project, 'fps' | 'recent'>> & { guide: NumberGuide | undefined }
   const undo: Snapshot[] = []
   const redo: Snapshot[] = []
   type Gesture = {
@@ -82,7 +93,7 @@ function start() {
   const activePixels = () => project.frames[project.active]
   function snapshot(includeSettings = false): Snapshot {
     const { size, frames, active, fps, recent } = project
-    return structuredClone(includeSettings ? { size, frames, active, fps, recent } : { size, frames, active })
+    return { ...structuredClone(includeSettings ? { size, frames, active, fps, recent } : { size, frames, active }), guide }
   }
 
   function notice(message: string) {
@@ -135,7 +146,9 @@ function start() {
     stop()
     to.push(snapshot(prior.fps !== undefined))
     if (prior.size !== project.size) resetView()
-    Object.assign(project, prior)
+    const { guide: previousGuide, ...previousProject } = prior
+    guide = previousGuide
+    Object.assign(project, previousProject)
     save()
     render()
   }
@@ -180,7 +193,7 @@ function start() {
   function selectColor(color: string) {
     ink = color
     colorInput.value = color
-    buttons('.swatch').forEach(node => node.setAttribute('aria-pressed', String(node.title === color)))
+    buttons('.swatch, #number-colors button').forEach(node => node.setAttribute('aria-pressed', String(node.title === color)))
   }
 
   function remember(color: string) {
@@ -218,8 +231,45 @@ function start() {
     playback.disabled = project.frames.length < 2
   }
 
+  function renderGuide(pixels = activePixels()) {
+    const current = activeGuide()
+    guideCanvas.hidden = !current || !guideToggle.checked
+    if (current && guideToggle.checked) drawGuide(guideCanvas, current, pixels, project.size)
+  }
+
+  function renderNumberPalette() {
+    const current = activeGuide()
+    el('number-palette').hidden = !current
+    if (!current) return
+    const counts = current.colors.map(() => 0)
+    current.numbers.forEach((number, i) => {
+      if (number && activePixels()[i] !== current.target[i]) counts[number - 1]++
+    })
+    const list = el('number-colors')
+    if (renderedGuide !== current) {
+      renderedGuide = current
+      list.replaceChildren(...current.colors.map((color, i) => {
+        const node = document.createElement('button')
+        node.type = 'button'
+        node.title = color
+        node.style.setProperty('--ink', color)
+        node.setAttribute('aria-pressed', String(color === ink))
+        node.innerHTML = `<span class="chip" aria-hidden="true"></span><span>${i + 1}</span><span class="done" aria-hidden="true"></span>`
+        node.onclick = () => selectColor(color)
+        return node
+      }))
+    }
+    counts.forEach((count, i) => {
+      const node = list.children[i]
+      node.querySelector('.done')!.textContent = count ? '' : '✓'
+      node.setAttribute('aria-label', `${i + 1}番 ${current.colors[i]}、${count ? `あと${count}マス` : 'ぬれたよ'}`)
+    })
+  }
+
   function render() {
     drawPixels(canvas, [activePixels()], project.size)
+    renderGuide()
+    renderNumberPalette()
     sizeSelect.value = String(project.size)
     button('undo').disabled = !undo.length
     button('redo').disabled = !redo.length
@@ -252,12 +302,17 @@ function start() {
     })
   }
 
-  function finishPixels(pixels: Pixels, usedColor?: string) {
-    if (pixels.every((pixel, i) => pixel === activePixels()[i])) return
+  function finishPixels(pixels: Pixels, usedColor?: string, replace = false) {
+    const current = activeGuide()
+    if (!(replace && current) && pixels.every((pixel, i) => pixel === activePixels()[i])) return
+    const complete = (frame: Pixels) => current?.target.every((color, i) => color === null || frame[i] === color)
+    const justCompleted = !replace && !complete(activePixels()) && complete(pixels)
     edit(() => {
+      if (replace && current) guide = undefined
       project.frames[project.active] = pixels
       if (usedColor) remember(usedColor)
     })
+    if (justCompleted) react('numbers')
   }
 
   function pixelAt(event: PointerEvent): Point | undefined {
@@ -294,6 +349,7 @@ function start() {
     }
     gesture.last = point
     drawPixels(canvas, [gesture.pixels], project.size)
+    renderGuide(gesture.pixels)
   }
 
   viewport.addEventListener('pointerdown', event => {
@@ -318,7 +374,15 @@ function start() {
       }
       if (tool === 'fill') {
         const pixels = activePixels().slice()
-        flood(pixels, point, project.size, mirror, ink)
+        const current = activeGuide()
+        if (current) {
+          // Use the guide boundaries for the bucket, while keeping the result in the frame.
+          const regions = current.target.slice()
+          flood(regions, point, project.size, mirror, '')
+          regions.forEach((region, i) => { if (region === '') pixels[i] = ink })
+        } else {
+          flood(pixels, point, project.size, mirror, ink)
+        }
         finishPixels(pixels, ink)
         return
       }
@@ -353,9 +417,9 @@ function start() {
 
   buttons('.tools button').forEach(node => { node.onclick = () => selectTool(node.dataset.tool as Tool) })
   const paletteChoice = el<HTMLSelectElement>('palette-choice')
+  const selectedPalette = () => paletteChoice.value === 'misaki' ? misakiPalette : palette
   function renderPalette() {
-    const colors = paletteChoice.value === 'misaki' ? misakiPalette : palette
-    el('palette').replaceChildren(...colors.map(swatch))
+    el('palette').replaceChildren(...selectedPalette().map(swatch))
   }
   paletteChoice.onchange = renderPalette
   renderPalette()
@@ -386,6 +450,7 @@ function start() {
     stop()
     resetView()
     edit(() => {
+      guide = undefined
       project.size = size
       project.frames = [blank(size)]
       project.active = 0
@@ -420,6 +485,7 @@ function start() {
     if (gesture || project.frames.length >= 4) return
     stop()
     edit(() => {
+      if (guide && guide.frame > project.active) guide = { ...guide, frame: guide.frame + 1 }
       project.frames.splice(project.active + 1, 0, copy ? activePixels().slice() : blank(project.size))
       project.active++
     })
@@ -431,6 +497,8 @@ function start() {
     if (gesture || project.frames.length <= 1) return
     stop()
     edit(() => {
+      if (guide?.frame === project.active) guide = undefined
+      else if (guide && guide.frame > project.active) guide = { ...guide, frame: guide.frame - 1 }
       project.frames.splice(project.active, 1)
       project.active = Math.min(project.active, project.frames.length - 1)
     })
@@ -453,11 +521,87 @@ function start() {
     drawPixels(node.querySelector('canvas')!, [artworkPixels(art, 16)], 16)
     node.onclick = () => {
       if (gesture) return
-      finishPixels(artworkPixels(art, project.size))
+      finishPixels(artworkPixels(art, project.size), undefined, true)
       react('template')
     }
     el('templates').append(node)
   }
+  const photoInput = el<HTMLInputElement>('photo-file')
+  photoInput.onchange = async () => {
+    const file = photoInput.files?.[0]
+    photoInput.value = ''
+    if (!file) return
+    const { size, frames, active } = project
+    const source = activePixels()
+    const colors = selectedPalette()
+    const dither = el<HTMLInputElement>('photo-dither').checked
+    photoInput.disabled = true
+    try {
+      const pixels = await photoPixels(file, size, colors, dither)
+      if (gesture || frames !== project.frames || active !== project.active || source !== activePixels()) {
+        notice('キャンバスが変わったみたい。写真をもう一度選んでね〜。')
+        return
+      }
+      finishPixels(pixels, undefined, true)
+      react('photo')
+    } catch {
+      notice('写真が開けなかったよ。別の一枚で焼いてみよっか。')
+    } finally {
+      photoInput.disabled = false
+    }
+  }
+
+  const facePreview = el<HTMLCanvasElement>('face-preview')
+  const faceParts = buttons<HTMLSelectElement>('[data-face-part]')
+  const readFace = () => Object.fromEntries(faceParts.map(part => [part.dataset.facePart, Number(part.value)])) as Face
+  const renderFace = () => drawPixels(facePreview, [facePixels(readFace())], 32)
+  faceParts.forEach(part => { part.onchange = renderFace })
+  onClick('random-face', () => {
+    faceParts.forEach(part => { part.selectedIndex = Math.floor(Math.random() * part.options.length) })
+    renderFace()
+  })
+  onClick('apply-face', () => {
+    if (gesture) return
+    const pixels = facePixels(readFace())
+    if (project.size === 32) {
+      finishPixels(pixels, undefined, true)
+    } else {
+      const size = project.size
+      stop()
+      resetView()
+      edit(() => {
+        guide = undefined
+        project.frames = project.frames.map((frame, index) => {
+          if (index === project.active) return pixels
+          return Array.from({ length: 32 ** 2 }, (_, i) => {
+            const x = Math.floor((i % 32 + 0.5) * size / 32)
+            const y = Math.floor((Math.floor(i / 32) + 0.5) * size / 32)
+            return frame[y * size + x]
+          })
+        })
+        project.size = 32
+      })
+    }
+    react('face')
+  })
+  renderFace()
+
+  const numberTemplate = el<HTMLSelectElement>('number-template')
+  numberTemplate.replaceChildren(...templates.map((art, i) => new Option(art.name, String(i))))
+  guideToggle.onchange = () => renderGuide()
+  onClick('start-numbers', () => {
+    if (gesture) return
+    const target = artworkPixels(templates[Number(numberTemplate.value)], project.size)
+    selectTool('pen')
+    guideToggle.checked = true
+    edit(() => {
+      guide = makeGuide(project.active, target)
+      project.frames[project.active] = blank(project.size)
+    })
+    selectColor(guide!.colors[0])
+    notice('番号と色を合わせてみてね。まずはひと粒から〜！')
+  })
+
   for (const art of gallery) {
     const node = document.createElement('figure')
     node.style.setProperty('--art-backdrop', art.backdrop)
@@ -530,7 +674,7 @@ function start() {
       stop()
       resetView()
       notice('プロジェクトを読み込みました · Project opened')
-      edit(() => { project = imported }, true)
+      edit(() => { project = imported; guide = undefined }, true)
     } catch {
       notice('JSON を読み込めませんでした · Invalid project file')
     }

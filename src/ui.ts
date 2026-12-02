@@ -1,3 +1,5 @@
+import { faceOptions } from './face'
+
 const paths: Record<string, string> = {
   pen: '<path d="m14 5 5 5M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z"/>',
   eraser: '<path d="m7 10 7 7m-4 3h10M4 13l9-9a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3l-9 9H8l-4-4a2 2 0 0 1 0-3Z"/>',
@@ -72,6 +74,7 @@ export const markup = `
           <div id="board" class="board checker">
             <canvas id="canvas" aria-label="ドット絵キャンバス · Pixel art canvas"></canvas>
             <div id="pixel-grid" aria-hidden="true"></div>
+            <canvas id="number-guide" aria-hidden="true" hidden></canvas>
           </div>
         </div>
         <div class="editor-foot">
@@ -90,6 +93,10 @@ export const markup = `
             </label>
           </div>
         </div>
+        <section id="number-palette" class="number-palette" aria-label="ぬりえの番号と色" hidden>
+          <label><input id="show-guide" type="checkbox" checked> 番号ガイドを表示</label>
+          <div id="number-colors" class="number-colors"></div>
+        </section>
       </section>
       <aside class="left panel">
         <section>
@@ -132,6 +139,37 @@ export const markup = `
         <section class="panel templates-panel">
           ${title('テンプレート', 'Templates')}
           <div id="templates" class="templates"></div>
+        </section>
+        <section class="panel assist-panel">
+          <h2>はじめてのお手伝い</h2>
+          <details>
+            <summary>写真→ドット絵変換</summary>
+            <div class="assist-fields">
+              <label><input id="photo-dither" type="checkbox"> ディザリング</label>
+              <label for="photo-file">写真を選んで変換</label>
+              <input id="photo-file" type="file" accept="image/*">
+            </div>
+          </details>
+          <details>
+            <summary>顔メーカー</summary>
+            <div class="assist-fields">
+              <canvas id="face-preview" class="checker" aria-label="顔のプレビュー"></canvas>
+              <div class="face-fields">
+                ${Object.entries(faceOptions).map(([key, [label, ...options]]) =>
+                  `<label>${label}<select data-face-part="${key}">${options.map((value, i) =>
+                    `<option value="${i}">${value}</option>`).join('')}</select></label>`).join('')}
+              </div>
+              <div class="assist-actions"><button id="random-face" type="button">ランダム</button>
+                <button id="apply-face" type="button">32 × 32で描く</button></div>
+            </div>
+          </details>
+          <details>
+            <summary>数字ぬりえモード</summary>
+            <div class="assist-fields">
+              <label>ぬりえの絵<select id="number-template"></select></label>
+              <button id="start-numbers" type="button">ぬりえを始める</button>
+            </div>
+          </details>
         </section>
       </aside>
     </div>
