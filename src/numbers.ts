@@ -1,8 +1,6 @@
-import type { Pixels, Size } from './project'
+import type { GuideData, Pixels, Size } from './project'
 
-export interface NumberGuide {
-  frame: number
-  target: Pixels
+export interface NumberGuide extends GuideData {
   colors: string[]
   numbers: number[]
 }

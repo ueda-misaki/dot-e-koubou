@@ -66,13 +66,20 @@ function start() {
   let playingFrame = 0
   let noticeTimer: number | undefined
   const nextReaction = { png: 0, gif: 0, save: 0, template: 0, photo: 0, face: 0, numbers: 0 }
-  let guide: NumberGuide | undefined
+  let cachedGuide: NumberGuide | undefined
   let renderedGuide: NumberGuide | undefined
   const guideCanvas = el<HTMLCanvasElement>('number-guide')
   const guideToggle = el<HTMLInputElement>('show-guide')
-  const activeGuide = () => guide?.frame === project.active ? guide : undefined
+  function activeGuide() {
+    const guide = project.guide
+    if (guide?.frame !== project.active) return undefined
+    if (cachedGuide?.target !== guide.target || cachedGuide.frame !== guide.frame) {
+      cachedGuide = makeGuide(guide.frame, guide.target)
+    }
+    return cachedGuide
+  }
 
-  type Snapshot = Pick<Project, 'size' | 'frames' | 'active'> & Partial<Pick<Project, 'fps' | 'recent'>> & { guide: NumberGuide | undefined }
+  type Snapshot = Pick<Project, 'size' | 'frames' | 'active'> & Partial<Pick<Project, 'fps' | 'recent'>> & { guide: Project['guide'] }
   const undo: Snapshot[] = []
   const redo: Snapshot[] = []
   type Gesture = {
@@ -92,7 +99,7 @@ function start() {
   let gesture: Gesture | undefined
   const activePixels = () => project.frames[project.active]
   function snapshot(includeSettings = false): Snapshot {
-    const { size, frames, active, fps, recent } = project
+    const { size, frames, active, fps, recent, guide } = project
     return { ...structuredClone(includeSettings ? { size, frames, active, fps, recent } : { size, frames, active }), guide }
   }
 
@@ -124,10 +131,9 @@ function start() {
       error = '自動保存できません · Autosave unavailable'
     }
     const status = el('save-state')
-    status.textContent = error ? '自動保存できません' : '自動保存済み'
+    status.textContent = error ? error.split(' · ')[0] : '自動保存済み'
     status.title = error || 'Autosaved on this device'
     status.classList.toggle('warning', Boolean(error))
-    if (error) notice(error)
   }
 
   function edit(change: () => void, includeSettings = false) {
@@ -146,9 +152,7 @@ function start() {
     stop()
     to.push(snapshot(prior.fps !== undefined))
     if (prior.size !== project.size) resetView()
-    const { guide: previousGuide, ...previousProject } = prior
-    guide = previousGuide
-    Object.assign(project, previousProject)
+    Object.assign(project, prior)
     save()
     render()
   }
@@ -305,10 +309,10 @@ function start() {
   function finishPixels(pixels: Pixels, usedColor?: string, replace = false) {
     const current = activeGuide()
     if (!(replace && current) && pixels.every((pixel, i) => pixel === activePixels()[i])) return
-    const complete = (frame: Pixels) => current?.target.every((color, i) => color === null || frame[i] === color)
+    const complete = (frame: Pixels) => current?.target.every((color, i) => frame[i] === color)
     const justCompleted = !replace && !complete(activePixels()) && complete(pixels)
     edit(() => {
-      if (replace && current) guide = undefined
+      if (replace && current) project.guide = undefined
       project.frames[project.active] = pixels
       if (usedColor) remember(usedColor)
     })
@@ -340,12 +344,13 @@ function start() {
       return
     }
     const { start, last, tool: currentTool } = gesture
+    const numbers = activeGuide()?.numbers
     if (currentTool === 'line' || currentTool === 'rectangle') {
       gesture.pixels = activePixels().slice()
       const shape = currentTool === 'line' ? line : rectangle
-      paint(gesture.pixels, shape(start, point), project.size, gesture.mirror, gesture.ink)
+      paint(gesture.pixels, shape(start, point), project.size, gesture.mirror, gesture.ink, numbers)
     } else {
-      paint(gesture.pixels, line(last ?? point, point), project.size, gesture.mirror, currentTool === 'eraser' ? null : gesture.ink)
+      paint(gesture.pixels, line(last ?? point, point), project.size, gesture.mirror, currentTool === 'eraser' ? null : gesture.ink, numbers)
     }
     gesture.last = point
     drawPixels(canvas, [gesture.pixels], project.size)
@@ -378,7 +383,7 @@ function start() {
         if (current) {
           // Use the guide boundaries for the bucket, while keeping the result in the frame.
           const regions = current.target.slice()
-          flood(regions, point, project.size, mirror, '')
+          flood(regions, point, project.size, mirror, '', current.numbers)
           regions.forEach((region, i) => { if (region === '') pixels[i] = ink })
         } else {
           flood(pixels, point, project.size, mirror, ink)
@@ -450,7 +455,7 @@ function start() {
     stop()
     resetView()
     edit(() => {
-      guide = undefined
+      project.guide = undefined
       project.size = size
       project.frames = [blank(size)]
       project.active = 0
@@ -485,7 +490,8 @@ function start() {
     if (gesture || project.frames.length >= 4) return
     stop()
     edit(() => {
-      if (guide && guide.frame > project.active) guide = { ...guide, frame: guide.frame + 1 }
+      const { guide } = project
+      if (guide && guide.frame > project.active) project.guide = { ...guide, frame: guide.frame + 1 }
       project.frames.splice(project.active + 1, 0, copy ? activePixels().slice() : blank(project.size))
       project.active++
     })
@@ -497,8 +503,9 @@ function start() {
     if (gesture || project.frames.length <= 1) return
     stop()
     edit(() => {
-      if (guide?.frame === project.active) guide = undefined
-      else if (guide && guide.frame > project.active) guide = { ...guide, frame: guide.frame - 1 }
+      const { guide } = project
+      if (guide?.frame === project.active) project.guide = undefined
+      else if (guide && guide.frame > project.active) project.guide = { ...guide, frame: guide.frame - 1 }
       project.frames.splice(project.active, 1)
       project.active = Math.min(project.active, project.frames.length - 1)
     })
@@ -570,7 +577,7 @@ function start() {
       stop()
       resetView()
       edit(() => {
-        guide = undefined
+        project.guide = undefined
         project.frames = project.frames.map((frame, index) => {
           if (index === project.active) return pixels
           return Array.from({ length: 32 ** 2 }, (_, i) => {
@@ -595,10 +602,10 @@ function start() {
     selectTool('pen')
     guideToggle.checked = true
     edit(() => {
-      guide = makeGuide(project.active, target)
+      project.guide = { frame: project.active, target }
       project.frames[project.active] = blank(project.size)
     })
-    selectColor(guide!.colors[0])
+    selectColor(activeGuide()!.colors[0])
     notice('番号と色を合わせてみてね。まずはひと粒から〜！')
   })
 
@@ -674,7 +681,7 @@ function start() {
       stop()
       resetView()
       notice('プロジェクトを読み込みました · Project opened')
-      edit(() => { project = imported; guide = undefined }, true)
+      edit(() => { project = imported }, true)
     } catch {
       notice('JSON を読み込めませんでした · Invalid project file')
     }
@@ -683,9 +690,10 @@ function start() {
   selectTool(tool)
   render()
   if (storageMessage) {
-    el('save-state').textContent = '自動保存を未確認'
-    el('save-state').classList.add('warning')
-    notice(storageMessage)
+    const status = el('save-state')
+    status.textContent = storageMessage.split(' · ')[0]
+    status.title = storageMessage
+    status.classList.add('warning')
   } else {
     save()
   }
